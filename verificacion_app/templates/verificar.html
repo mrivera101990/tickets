@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Verificación de Ingreso</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
+</head>
+<body class="container py-4">
+  <h2>Verificación por QR</h2>
+
+  <!-- 📤 Formulario de carga -->
+  <form method="POST" enctype="multipart/form-data" class="mb-4">
+    <div class="mb-3">
+      <label for="imagen" class="form-label">Sube una imagen con QR</label>
+      <input type="file" name="imagen" id="imagen" class="form-control" accept="image/*" required>
+    </div>
+    <button type="submit" class="btn btn-primary">Verificar</button>
+    <button type="button" class="btn btn-secondary ms-2" onclick="limpiarTodo()">Limpiar todo</button>
+
+  </form>
+
+  <!-- 📷 Cámara en vivo -->
+  <h4 class="mt-5">O escanea con tu cámara</h4>
+  <button class="btn btn-success mb-2" onclick="activarCamara()">Activar cámara</button>
+  <video id="video" width="300" height="225" autoplay class="border mb-2" style="display:none;"></video>
+  <canvas id="canvas" width="300" height="225" style="display:none;"></canvas>
+  <button class="btn btn-primary mb-4" onclick="capturarFoto()" style="display:none;" id="btnCapturar">Capturar y verificar</button>
+
+  <!-- 🔔 Mensajes flash -->
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+      {% for category, message in messages %}
+        <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+          {{ message }}
+          <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+      {% endfor %}
+    {% endif %}
+  {% endwith %}
+
+  <!-- 🖼️ Imagen cargada -->
+  {% if image_url %}
+    <div class="mb-4">
+      <h5>Imagen cargada:</h5>
+      <img src="{{ image_url }}" alt="QR cargado" class="img-fluid border" style="max-width: 300px;">
+    </div>
+  {% endif %}
+
+  <!-- 📄 Resultado de verificación -->
+  {% if verificado and qr_leido %}
+    <div class="card">
+      <div class="card-body">
+        <h5 class="card-title">Contenido del QR</h5>
+        <p class="card-text">{{ qr_leido }}</p>
+        {% if usuario %}
+          <hr>
+          <h6>Usuario verificado:</h6>
+          <p>{{ usuario['nombre'] }} {{ usuario['apellido_paterno'] }} (CI: {{ usuario['ci'] }})</p>
+          <strong>Tipo de Entrada:</strong> {{ usuario['entrada'] }}<br>
+          {% if fecha_ingreso %}
+            <p><strong>Fecha y hora de ingreso:</strong> {{ fecha_ingreso }}</p>
+          {% endif %}
+        {% endif %}
+      </div>
+    </div>
+  {% endif %}
+
+  <!-- 📜 Scripts -->
+  <script>
+    function limpiarTodo() {
+      window.location.href = "/verificacion";
+    }
+
+    let video = document.getElementById('video');
+    let canvas = document.getElementById('canvas');
+    let btnCapturar = document.getElementById('btnCapturar');
+
+    function activarCamara() {
+      navigator.mediaDevices.getUserMedia({ video: true })
+        .then(stream => {
+          video.srcObject = stream;
+          video.style.display = 'block';
+          btnCapturar.style.display = 'inline-block';
+        })
+        .catch(err => {
+          alert("No se pudo acceder a la cámara: " + err);
+        });
+    }
+
+    function capturarFoto() {
+      canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+      canvas.toBlob(blob => {
+        let file = new File([blob], "captura.png", { type: "image/png" });
+        let formData = new FormData();
+        formData.append("imagen", file);
+
+        fetch("/verificacion", {
+          method: "POST",
+          body: formData
+        })
+        .then(response => response.text())
+        .then(html => {
+          document.open();
+          document.write(html);
+          document.close();
+        });
+      }, "image/png");
+    }
+  </script>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
